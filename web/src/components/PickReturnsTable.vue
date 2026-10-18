@@ -15,18 +15,36 @@
             <th>信号日</th>
             <th class="pt-num">基准价</th>
             <th
-              v-for="label in labels"
+              v-for="(label, i) in labels"
               :key="label"
-              class="pt-num"
-              title="选出日后第 n 个交易日的收益率（基准 = 选出日收盘价），单元格下方为实际日期"
-            >{{ label }}</th>
-            <th class="pt-num">区间最高</th>
-            <th class="pt-num">区间最低</th>
+              class="pt-num pt-sortable"
+              :class="{ active: sortKey === 'T' + i }"
+              title="选出日后第 n 个交易日的收益率（基准 = 选出日收盘价），单元格下方为实际日期；点击表头排序"
+              @click="toggleSort('T' + i)"
+            >
+              {{ label }}<span class="pt-sort-icon">{{ sortIcon('T' + i) }}</span>
+            </th>
+            <th
+              class="pt-num pt-sortable"
+              :class="{ active: sortKey === 'max' }"
+              title="窗口内最高价收益率；点击表头排序"
+              @click="toggleSort('max')"
+            >
+              区间最高<span class="pt-sort-icon">{{ sortIcon('max') }}</span>
+            </th>
+            <th
+              class="pt-num pt-sortable"
+              :class="{ active: sortKey === 'min' }"
+              title="窗口内最低价收益率；点击表头排序"
+              @click="toggleSort('min')"
+            >
+              区间最低<span class="pt-sort-icon">{{ sortIcon('min') }}</span>
+            </th>
           </tr>
         </thead>
         <tbody>
           <tr
-            v-for="pick in picks"
+            v-for="pick in sortedPicks"
             :key="pickKey(pick)"
             :class="{ 'pt-selected': selected.includes(pickKey(pick)) }"
             @click="emit('toggle', pickKey(pick))"
@@ -95,7 +113,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onBeforeUnmount } from 'vue'
+import { ref, computed, onBeforeUnmount } from 'vue'
 import KLineTooltip from './KLineTooltip.vue'
 import StockLinkTooltip from './StockLinkTooltip.vue'
 import { pickDimValue, pickKey, type PriceDim, type StockPick } from '../api/picks'
@@ -110,6 +128,55 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ toggle: [key: string] }>()
+
+// ========== 排序 ==========
+// 排序键：'T0'~'T{n-1}'（T+1~T+N 列）、'max'（区间最高）、'min'（区间最低）
+const sortKey = ref<string | null>(null)
+const sortDir = ref<'asc' | 'desc'>('desc')
+
+/** 点击表头：降序 → 升序 → 取消排序 */
+function toggleSort(key: string) {
+  if (sortKey.value !== key) {
+    sortKey.value = key
+    sortDir.value = 'desc'
+    return
+  }
+  if (sortDir.value === 'desc') {
+    sortDir.value = 'asc'
+    return
+  }
+  sortKey.value = null
+}
+
+/** 表头排序箭头 */
+function sortIcon(key: string): string {
+  if (sortKey.value !== key) return '⇅'
+  return sortDir.value === 'desc' ? '▼' : '▲'
+}
+
+/** 取排序用的数值 */
+function sortValue(pick: StockPick, key: string): number | null {
+  if (key === 'max') return pick.max_pct
+  if (key === 'min') return pick.min_pct
+  return cellValue(pick, Number(key.slice(1)))
+}
+
+/** 排序后的行数据；空值（'-'）恒排在最后 */
+const sortedPicks = computed<StockPick[]>(() => {
+  const key = sortKey.value
+  if (!key) return props.picks
+  const dir = sortDir.value === 'asc' ? 1 : -1
+  return [...props.picks].sort((a, b) => {
+    const va = sortValue(a, key)
+    const vb = sortValue(b, key)
+    const na = va === null || !Number.isFinite(va as number)
+    const nb = vb === null || !Number.isFinite(vb as number)
+    if (na && nb) return 0
+    if (na) return 1
+    if (nb) return -1
+    return ((va as number) - (vb as number)) * dir
+  })
+})
 
 // ========== 方法 ==========
 
@@ -269,6 +336,25 @@ onBeforeUnmount(() => {
 .pt-num {
   text-align: right;
 }
+/* 可排序表头 */
+.pt-sortable {
+  cursor: pointer;
+  user-select: none;
+  transition: color .12s, background .12s;
+}
+.pt-sortable:hover {
+  color: #1677ff;
+  background: #f2f7ff;
+}
+.pt-sortable.active {
+  color: #1677ff;
+}
+.pt-sort-icon {
+  margin-left: 3px;
+  font-size: 10px;
+  opacity: .45;
+}
+.pt-sortable.active .pt-sort-icon { opacity: 1; }
 /* 覆盖 thead th 的 text-align:left，让数字列表头与右对齐的数据对齐 */
 .pt-table thead th.pt-num {
   text-align: right;
