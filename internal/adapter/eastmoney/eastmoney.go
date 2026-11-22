@@ -101,6 +101,4 @@ func (a *Adapter) GetQuotaInfo() adapter.QuotaInfo {
 	return a.quota
 }
 
-func (a *Adapter) GetIndexDailyKLine(_ context.Context, _ string, _, _ time.Time, _ string) ([]adapter.StockPriceDaily, error) {
-	return nil, adapter.ErrNotImplemented
-}
+// GetIndexDailyKLine 的实现见 index_kline.go（指数日线由东财 push2his 提供）。

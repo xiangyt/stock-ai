@@ -1,5 +1,5 @@
 // Package mcp 提供基于 Streamable HTTP 的 MCP Server，
-// 对外暴露持仓管理、策略查看与策略选股工具，供 AI Agent（Claude、Cherry Studio 等）调用。
+// 对外暴露持仓管理、策略查看、策略选股与全市场 BOLL 全景工具，供 AI Agent（Claude、Cherry Studio 等）调用。
 //
 // 传输方式固定为 Streamable HTTP（MCP HTTP 传输规范），
 // 监听端口由配置 mcp.port 指定，端点路径固定为 EndpointPath。
@@ -47,7 +47,7 @@ const (
 	dateLayout      = "2006-01-02"
 )
 
-// StockMCPServer MCP 股票服务（持仓管理 / 策略查看 / 策略选股）
+// StockMCPServer MCP 股票服务（持仓管理 / 策略查看 / 策略选股 / 市场 BOLL 全景）
 type StockMCPServer struct {
 	cfg        config.MCPConfig
 	mcp        *mcpserver.MCPServer
@@ -55,30 +55,34 @@ type StockMCPServer struct {
 	portfolio  *service.PortfolioService
 	screen     *service.ScreenService
 	registry   *indicator.Registry
+	marketBoll *service.MarketBollService
 }
 
-// NewStockMCPServer 创建 MCP 服务器并注册持仓、策略工具。
+// NewStockMCPServer 创建 MCP 服务器并注册持仓、策略与市场工具。
 //
-// screenSvc 与 registry 均为 nil 时不注册选股工具（其余工具不受影响）。
+// screenSvc 与 registry 均为 nil 时不注册选股工具；marketBollSvc 为 nil 时不注册 BOLL 全景工具。
 func NewStockMCPServer(
 	cfg config.MCPConfig,
 	portfolioSvc *service.PortfolioService,
 	screenSvc *service.ScreenService,
 	registry *indicator.Registry,
+	marketBollSvc *service.MarketBollService,
 ) *StockMCPServer {
 	s := &StockMCPServer{
-		cfg:       cfg,
-		portfolio: portfolioSvc,
-		screen:    screenSvc,
-		registry:  registry,
+		cfg:        cfg,
+		portfolio:  portfolioSvc,
+		screen:     screenSvc,
+		registry:   registry,
+		marketBoll: marketBollSvc,
 	}
 
 	s.mcp = mcpserver.NewMCPServer(
 		cfg.Name,
 		cfg.Version,
 		mcpserver.WithToolCapabilities(true),
-		mcpserver.WithInstructions("A 股持仓与策略 MCP 服务（查看持仓 / 建仓 / 加仓 / 减仓 / 清仓 / 删除持仓 / 查看策略 / 按策略选股），传输方式为 Streamable HTTP。"+
-			"用户身份按企业微信ID识别：入参 wework_id 可省略，缺省时取请求头 X-Wework-Id。"),
+		mcpserver.WithInstructions("A 股持仓与策略 MCP 服务（查看持仓 / 建仓 / 加仓 / 减仓 / 清仓 / 删除持仓 / 查看策略 / 按策略选股 / 全市场 BOLL 宏观全景），传输方式为 Streamable HTTP。"+
+			"用户身份按企业微信ID识别：入参 wework_id 可省略，缺省时取请求头 X-Wework-Id。"+
+			"get_market_boll 只读全市场公开聚合数据，不涉及用户私有数据，无需 wework_id。"),
 	)
 	s.registerTools()
 
@@ -119,6 +123,9 @@ func (s *StockMCPServer) registerTools() {
 
 	if s.screen != nil && s.registry != nil {
 		s.mcp.AddTool(newRunStrategyScreenTool(), s.handleRunStrategyScreen)
+	}
+	if s.marketBoll != nil {
+		s.mcp.AddTool(newGetMarketBollTool(), s.handleGetMarketBoll)
 	}
 }
 

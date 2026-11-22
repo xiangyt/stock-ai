@@ -50,13 +50,14 @@ type BOLLResult struct {
 	BandWidth  []float64 // 布林带宽 BBW=(UP-DN)/MB，中轨≤0 处为 NaN
 }
 
-// bollMinKlines 计算 BOLL 所需的最少 K 线根数
-const bollMinKlines = 33
+// BollMinKlines 计算 BOLL 所需的最少 K 线根数。
+// 导出供全市场宏观统计复用，确保「K线不足不纳入」与选股信号使用同一门槛。
+const BollMinKlines = 33
 
-// BOLL 默认参数
+// BOLL 默认参数（导出供全市场宏观统计复用，避免两处口径漂移）
 const (
-	bollDefaultN = 20 // MA 周期
-	bollDefaultK = 2  // 标准差倍数
+	BollDefaultN = 20 // MA 周期
+	BollDefaultK = 2  // 标准差倍数
 )
 
 // paramK — 标准差倍数参数 key
@@ -118,11 +119,11 @@ func (i *Boll) Evaluate(stock indicator.StockSource, configs []*indicator.Signal
 			Message: err.Error()}
 	}
 
-	if len(klines) < bollMinKlines {
+	if len(klines) < BollMinKlines {
 		return &indicator.EvaluatedStock{
 			Result:   indicator.ResultRejected,
 			SignalID: configs[0].SignalID,
-			Message:  fmt.Sprintf("K线数据不足，需要至少 %d 根，当前 %d 根", bollMinKlines, len(klines)),
+			Message:  fmt.Sprintf("K线数据不足，需要至少 %d 根，当前 %d 根", BollMinKlines, len(klines)),
 		}
 	}
 
@@ -166,16 +167,8 @@ func (i *Boll) Evaluate(stock indicator.StockSource, configs []*indicator.Signal
 
 // buildBOLL 计算 MB / UP / DN 序列及派生序列 %B、BBW。
 //
-//	公式:
-//	  MB = MA(Close, N)
-//	  UP = MB + K × STD(Close, N)
-//	  DN = MB - K × STD(Close, N)
-//	  STD = sqrt(Σ(Close[i] - MA)² / N)  总体标准差
-//	  %B = (Close - DN) / (UP - DN)
-//	  BBW = (UP - DN) / MB
-//
-//	klines 输入: [0]=最新, [len-1]=最旧
-//	结果: oldest-first (从旧到新), [0]=最旧, [len-1]=最新
+//	klines 输入: [0]=最新, [len-1]=最旧，价格单位：分
+//	结果: oldest-first (从旧到新), [0]=最旧, [len-1]=最新，价格单位：元
 func buildBOLL(klines []*model.DailyKline) BOLLResult {
 	n := len(klines)
 
@@ -184,28 +177,45 @@ func buildBOLL(klines []*model.DailyKline) BOLLResult {
 	for i := range klines {
 		closePrices[n-1-i] = float64(klines[i].Close) / 100.0
 	}
+	return BuildBOLLSeries(closePrices, BollDefaultN, BollDefaultK)
+}
 
-	// MB = MA(Close, N)
-	mb := ma(closePrices, bollDefaultN)
-
-	// 计算标准差和上下轨
-	up := make([]float64, n)
-	dn := make([]float64, n)
-
-	for i := 0; i < n; i++ {
-		std := calcStd(closePrices, i, bollDefaultN)
-		up[i] = mb[i] + float64(bollDefaultK)*std
-		dn[i] = mb[i] - float64(bollDefaultK)*std
+// BuildBOLLSeries 基于 oldest-first 收盘价序列计算 BOLL 全序列及派生序列。
+//
+// 供选股信号（buildBOLL）与全市场宏观统计共用，保证两处 %B / BBW 口径完全一致。
+//
+//	入参: closes 从旧到新的收盘价（元）；n = MA 周期；k = 标准差倍数
+//	       n/k <= 0 时回退到 BollDefaultN / BollDefaultK
+//	出参: 各序列与 closes 等长、同为 oldest-first；ClosePrice 直接复用入参切片
+//
+//	公式:
+//	  MB  = MA(Close, n)
+//	  STD = sqrt(Σ(Close[i] − MB[i])² / n)   总体标准差
+//	  UP  = MB + k × STD ; DN = MB − k × STD
+//	  %B  = (Close − DN) / (UP − DN)
+//	  BBW = (UP − DN) / MB
+func BuildBOLLSeries(closes []float64, n, k int) BOLLResult {
+	if n <= 0 {
+		n = BollDefaultN
 	}
-
-	// 派生序列 %B 与 BBW，供信号直接按索引取值
-	percentB, bandWidth := calcBollDerived(closePrices, mb, up, dn)
-
+	if k <= 0 {
+		k = BollDefaultK
+	}
+	count := len(closes)
+	mb := ma(closes, n)
+	up := make([]float64, count)
+	dn := make([]float64, count)
+	for i := 0; i < count; i++ {
+		std := calcStd(closes, i, n)
+		up[i] = mb[i] + float64(k)*std
+		dn[i] = mb[i] - float64(k)*std
+	}
+	percentB, bandWidth := calcBollDerived(closes, mb, up, dn)
 	return BOLLResult{
 		MB:         mb,
 		UP:         up,
 		DN:         dn,
-		ClosePrice: closePrices,
+		ClosePrice: closes,
 		PercentB:   percentB,
 		BandWidth:  bandWidth,
 	}

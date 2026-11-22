@@ -84,6 +84,7 @@ const menuItems = computed(() => {
     { key: 'strategy-list', label: '策略列表', icon: '📂' },
     { key: 'strategy-backtest', label: '策略回测', icon: '📊' },
     { key: 'strategy-picks', label: '选股复盘', icon: '🔍' },
+    { key: 'market-boll', label: '市场全景', icon: '🌐' },
   ]
   if (!isAdmin) {
     base.push({ key: 'strategy-subscribe', label: '策略订阅', icon: '🔔' })

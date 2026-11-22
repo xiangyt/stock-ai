@@ -92,6 +92,7 @@ func SetupRouter(runner *datacollect.DataCollectRunner) *gin.Engine {
 		RegisterStrategyRoutes(apiV1, authSvc, screenSvc)
 		RegisterIndicatorRoutes(apiV1, authSvc, screenSvc)
 		RegisterKLineRoutes(apiV1)
+		RegisterMarketBollRoutes(apiV1, authSvc)
 		RegisterBotRoutes(apiV1, authSvc)
 		RegisterPortfolioRoutes(apiV1, authSvc, portfolioSvc)
 		RegisterSubscriptionRoutes(apiV1, authSvc, subSvc)

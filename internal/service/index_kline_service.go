@@ -7,26 +7,47 @@ import (
 	"time"
 
 	"stock-ai/internal/adapter"
+	"stock-ai/internal/adapter/eastmoney"
 	"stock-ai/internal/adapter/ths"
 )
 
 // ========== 指数日线 ==========
 
-// 支持的指数代码 → 展示名（同花顺 zs_ 接口目前注册了这 4 个指数）
+// 支持的指数代码 → 展示名
+//
+// 前 4 个由同花顺 zs_ 接口提供；中证全指(000985)同花顺未覆盖，改由东财 push2his 提供。
 var indexNames = map[string]string{
 	adapter.IndexSH000001: "上证指数",
 	adapter.IndexSZ399001: "深证成指",
 	adapter.IndexHS300:    "沪深300",
 	adapter.IndexSH399006: "创业板指",
+	adapter.IndexCSIAll:   "中证全指",
 }
+
+// 数据源标识
+const (
+	indexSourceTHS       = "ths"
+	indexSourceEastMoney = "eastmoney"
+)
+
+// indexDataSource 按指数代码选择数据源（纯函数，便于单测）。
+func indexDataSource(code string) string {
+	if code == adapter.IndexCSIAll {
+		return indexSourceEastMoney
+	}
+	return indexSourceTHS
+}
+
+// indexKLineFetcher 指数日线取数函数；抽象为字段便于单测注入，避免依赖外网。
+type indexKLineFetcher func(ctx context.Context, code string, start, end time.Time) ([]adapter.StockPriceDaily, error)
 
 // IndexDailyPoint 指数单日行情（价格单位：元）
 type IndexDailyPoint struct {
-	Date  string  `json:"date"`   // YYYY-MM-DD
-	Open  float64 `json:"open"`   // 开盘价
-	High  float64 `json:"high"`   // 最高价
-	Low   float64 `json:"low"`    // 最低价
-	Close float64 `json:"close"`  // 收盘价
+	Date  string  `json:"date"`  // YYYY-MM-DD
+	Open  float64 `json:"open"`  // 开盘价
+	High  float64 `json:"high"`  // 最高价
+	Low   float64 `json:"low"`   // 最低价
+	Close float64 `json:"close"` // 收盘价
 }
 
 // IndexDailyResult 指数日线查询结果
@@ -37,17 +58,32 @@ type IndexDailyResult struct {
 }
 
 // IndexKLineService 提供指数日线查询（用于复盘时绘制同期大盘基准曲线）。
-type IndexKLineService struct{}
+type IndexKLineService struct {
+	thsFetch indexKLineFetcher
+	emFetch  indexKLineFetcher
+}
 
-// NewIndexKLineService 创建指数日线服务。
+// NewIndexKLineService 创建指数日线服务（注入真实数据源）。
 func NewIndexKLineService() *IndexKLineService {
-	return &IndexKLineService{}
+	return &IndexKLineService{
+		thsFetch: func(ctx context.Context, code string, start, end time.Time) ([]adapter.StockPriceDaily, error) {
+			return ths.New().GetIndexDailyKLine(ctx, code, start, end, adapter.AdjNone)
+		},
+		emFetch: func(ctx context.Context, code string, start, end time.Time) ([]adapter.StockPriceDaily, error) {
+			return eastmoney.New().GetIndexDailyKLine(ctx, code, start, end, adapter.AdjNone)
+		},
+	}
+}
+
+// newIndexKLineServiceWithFetchers 仅供单测注入 fake 取数函数。
+func newIndexKLineServiceWithFetchers(thsFetch, emFetch indexKLineFetcher) *IndexKLineService {
+	return &IndexKLineService{thsFetch: thsFetch, emFetch: emFetch}
 }
 
 // Daily 查询指数在 [startDate, endDate] 区间内的日线（升序）。
 //
-// code 使用 adapter 中的指数常量（默认 IndexSH000001 上证指数）；
-// 数据来自同花顺指数日线接口，跨年区间会自动按年拆分请求后合并。
+// code 使用 adapter 中的指数常量（默认 IndexSH000001 上证指数）。
+// 前 4 个指数走同花顺 zs_（自动按年拆分）；中证全指(000985)走东财 push2his（一次取全区间）。
 func (s *IndexKLineService) Daily(ctx context.Context, code, startDate, endDate string) (*IndexDailyResult, error) {
 	if code == "" {
 		code = adapter.IndexSH000001
@@ -67,7 +103,11 @@ func (s *IndexKLineService) Daily(ctx context.Context, code, startDate, endDate 
 		return nil, fmt.Errorf("起始日期不能晚于结束日期")
 	}
 
-	klines, err := ths.New().GetIndexDailyKLine(ctx, code, start, end, adapter.AdjNone)
+	fetcher := s.thsFetch
+	if indexDataSource(code) == indexSourceEastMoney {
+		fetcher = s.emFetch
+	}
+	klines, err := fetcher(ctx, code, start, end)
 	if err != nil {
 		return nil, fmt.Errorf("拉取%s日线失败: %w", indexNames[code], err)
 	}

@@ -49,6 +49,11 @@
         <PickAnalysisPage />
       </div>
 
+      <!-- ====== 市场 BOLL 全景页面 ====== -->
+      <div v-else-if="currentPage === 'market-boll'" class="page">
+        <MarketBollPage />
+      </div>
+
       <!-- ====== 策略订阅页面 ====== -->
       <div v-else-if="currentPage === 'strategy-subscribe'" class="page">
         <SubscriptionPage />
@@ -102,6 +107,7 @@ import MonitorConfigPage from './components/MonitorConfigPage.vue'
 import ProfilePage from './components/ProfilePage.vue'
 import PortfolioPage from './components/PortfolioPage.vue'
 import PickAnalysisPage from './components/PickAnalysisPage.vue'
+import MarketBollPage from './components/MarketBollPage.vue'
 import * as strategyApi from './api/strategies'
 import * as authApi from './api/auth'
 import { getToken, removeToken, isLoggedIn as checkIsLoggedIn } from './utils/auth'

@@ -164,26 +164,26 @@ type MarketDepth struct {
 
 // IntradayData 当日分时行情
 type IntradayData struct {
-	Code     string        `json:"code"`      // 股票代码（6位数字）
-	Name     string        `json:"name"`      // 股票名称
-	Date     string        `json:"date"`      // 交易日期 "2026-06-20"
-	PreClose int64         `json:"pre_close"` // 昨日收盘价(分)
-	Current  int64         `json:"current"`   // 当前价(分)
-	Open     int64         `json:"open"`      // 今开(分)
-	High     int64         `json:"high"`      // 最高(分)
-	Low      int64         `json:"low"`       // 最低(分)
-	Volume   int64         `json:"volume"`    // 成交量(股)
-	Amount   int64         `json:"amount"`    // 成交额(分)
-	Change   int64         `json:"change"`    // 涨跌额(分)
-	ChangePct float64      `json:"change_pct"` // 涨跌幅%
-	Turnover float64       `json:"turnover"`  // 换手率%
-	Pe       float64       `json:"pe"`        // 市盈率(TTM)
-	Pb       float64       `json:"pb"`        // 市净率
-	MarketCap      float64 `json:"market_cap"`       // 总市值(亿)
-	FloatMarketCap float64 `json:"float_market_cap"` // 流通市值(亿)
-	Amplitude      float64 `json:"amplitude"`        // 振幅%
-	Depth   *MarketDepth  `json:"depth"`          // 五档买卖盘口
-	Bars     []IntradayBar `json:"bars"`      // 分时 bar，按时间升序
+	Code           string        `json:"code"`             // 股票代码（6位数字）
+	Name           string        `json:"name"`             // 股票名称
+	Date           string        `json:"date"`             // 交易日期 "2026-06-20"
+	PreClose       int64         `json:"pre_close"`        // 昨日收盘价(分)
+	Current        int64         `json:"current"`          // 当前价(分)
+	Open           int64         `json:"open"`             // 今开(分)
+	High           int64         `json:"high"`             // 最高(分)
+	Low            int64         `json:"low"`              // 最低(分)
+	Volume         int64         `json:"volume"`           // 成交量(股)
+	Amount         int64         `json:"amount"`           // 成交额(分)
+	Change         int64         `json:"change"`           // 涨跌额(分)
+	ChangePct      float64       `json:"change_pct"`       // 涨跌幅%
+	Turnover       float64       `json:"turnover"`         // 换手率%
+	Pe             float64       `json:"pe"`               // 市盈率(TTM)
+	Pb             float64       `json:"pb"`               // 市净率
+	MarketCap      float64       `json:"market_cap"`       // 总市值(亿)
+	FloatMarketCap float64       `json:"float_market_cap"` // 流通市值(亿)
+	Amplitude      float64       `json:"amplitude"`        // 振幅%
+	Depth          *MarketDepth  `json:"depth"`            // 五档买卖盘口
+	Bars           []IntradayBar `json:"bars"`             // 分时 bar，按时间升序
 }
 
 // PerformanceReport 业绩报表（东财 RPT_F10_FINANCE_MAINFINADATA）
@@ -351,6 +351,7 @@ const (
 	IndexSZ399001 = "399001" // 深证成指
 	IndexHS300    = "000300" // 沪深300
 	IndexSH399006 = "399006" // 创业板指
+	IndexCSIAll   = "000985" // 中证全指（覆盖沪深全市场，作为全市场宽度的对照基准）
 )
 
 // InstitutionalHolding 机构持仓（东财 RPT_F10_MAIN_ORGHOLDDETAILS，ORG_TYPE=00 合计）
@@ -374,31 +375,31 @@ type InstitutionalHolding struct {
 
 // DividendHistory 分红历史（东财 RPT_F10_DIVIDEND_MAIN）
 type DividendHistory struct {
-	Code                   string  `json:"code"`                       // 股票代码
-	SecurityCode           string  `json:"security_code"`              // 证券代码
-	SecurityName           string  `json:"security_name"`              // 证券简称
-	NoticeDate             string  `json:"notice_date"`                // 公告日期
-	PlanProfile            string  `json:"plan_profile"`               // 分配方案(eg. 10派1.6元)
-	AssignProgress         string  `json:"assign_progress"`            // 分配进度(实施方案/董事会预案)
-	EquityRecordDate       string  `json:"equity_record_date"`         // 股权登记日
-	ExDividendDate         string  `json:"ex_dividend_date"`           // 除权除息日
-	PayCashDate            string  `json:"pay_cash_date"`              // 派息日
-	IsUnassign             bool    `json:"is_unassign"`                // 是否不分配(IS_UNASSIGN=1)
-	ReportDate             string  `json:"report_date"`                // 报告期(eg. 2025年报)
-	AssignObject           string  `json:"assign_object"`              // 分配对象
-	NewProfile             string  `json:"new_profile"`                // 最新方案(eg. 10派1.6元(含税))
-	GmDecisionNoticeDate   string  `json:"gm_decision_notice_date"`    // 股东大会决议公告日
-	AnnualReportDate       string  `json:"annual_report_date"`         // 年报披露日(DAT_YAGGR)
-	TotalDividend          float64 `json:"total_dividend"`             // 总分红金额(元)
-	TotalDividendA         float64 `json:"total_dividend_a"`           // A股总分红金额(元)
-	ReportTime             string  `json:"report_time"`                // 报告截止时间
+	Code                 string  `json:"code"`                    // 股票代码
+	SecurityCode         string  `json:"security_code"`           // 证券代码
+	SecurityName         string  `json:"security_name"`           // 证券简称
+	NoticeDate           string  `json:"notice_date"`             // 公告日期
+	PlanProfile          string  `json:"plan_profile"`            // 分配方案(eg. 10派1.6元)
+	AssignProgress       string  `json:"assign_progress"`         // 分配进度(实施方案/董事会预案)
+	EquityRecordDate     string  `json:"equity_record_date"`      // 股权登记日
+	ExDividendDate       string  `json:"ex_dividend_date"`        // 除权除息日
+	PayCashDate          string  `json:"pay_cash_date"`           // 派息日
+	IsUnassign           bool    `json:"is_unassign"`             // 是否不分配(IS_UNASSIGN=1)
+	ReportDate           string  `json:"report_date"`             // 报告期(eg. 2025年报)
+	AssignObject         string  `json:"assign_object"`           // 分配对象
+	NewProfile           string  `json:"new_profile"`             // 最新方案(eg. 10派1.6元(含税))
+	GmDecisionNoticeDate string  `json:"gm_decision_notice_date"` // 股东大会决议公告日
+	AnnualReportDate     string  `json:"annual_report_date"`      // 年报披露日(DAT_YAGGR)
+	TotalDividend        float64 `json:"total_dividend"`          // 总分红金额(元)
+	TotalDividendA       float64 `json:"total_dividend_a"`        // A股总分红金额(元)
+	ReportTime           string  `json:"report_time"`             // 报告截止时间
 }
 
 // NameChange 名称变更（东财 RPT_ORG_COURSECHANGE）
 type NameChange struct {
 	Code         string `json:"code"`          // 股票代码
 	SecurityCode string `json:"security_code"` // 证券代码
-	ChangeDate   string `json:"change_date"`  // 变更日期 YYYY-MM-DD
+	ChangeDate   string `json:"change_date"`   // 变更日期 YYYY-MM-DD
 	SecurityName string `json:"security_name"` // 变更后名称（如 "*ST立方 → 立方退"）
 	ChangeReason string `json:"change_reason"` // 变更原因（如 "进入退市整理板"）
 }

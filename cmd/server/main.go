@@ -273,6 +273,7 @@ func main() {
 				router.PortfolioServiceRef,
 				router.ScreenServiceRef,
 				router.IndicatorRegistryRef,
+				service.NewMarketBollService(),
 			)
 			go func() {
 				if err := mcpSrv.Start(); err != nil && err != http.ErrServerClosed {
